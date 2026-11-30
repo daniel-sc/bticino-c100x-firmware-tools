@@ -113,12 +113,20 @@ With the example prefix, the broker must allow these topics:
 | `Bticino/rx` | Intercom subscribes to raw numeric commands ending in `##`; one per message, at most 4096 bytes |
 | `Bticino/start_date` | Intercom publishes retained worker-start time from its local clock |
 | `Bticino/LastWillT` | Intercom publishes retained `online` / `offline`; QoS 1 |
+| `Bticino/video` | Only with a video target: `requested` / `failed` for each call-video copy; non-retained |
 
 Publish commands **non-retained**. Detected connection failures discard queued
 work; uncertain commands are not retried. Undetected stalls can delay in-flight
 data. Physical-button reporting and administrative JSON/shell commands are not
 provided. See [limits and diagnostics](BUILDER-REFERENCE.md#mqtt-limits-and-diagnostics)
 for compatibility details.
+
+**Optional call video:** add `"video_host": "192.0.2.20"` and `"video_port": 5602`
+to the `mqtt` object (optionally `"video_quality": "high"`; the default is `"low"`).
+For every doorbell or camera-view call, the intercom then sends a copy of the call
+video as RTP/H.264 to that host and UDP port, for example a Home Assistant
+host running ffmpeg. The receiver records or snapshots it. See
+[call-video copy](BUILDER-REFERENCE.md#optional-call-video-copy).
 
 ## OTA prevention
 

@@ -815,3 +815,27 @@ focused session: read-only discovery/preflight, then a separately authorized ful
 flash covering all reboot transitions and cleanup. Hardware surprises may require
 a follow-up. Linux USB remains experimental until that validation passes; successful
 packaging, worker ACKs and functional acceptance are separate evidence.
+
+## ADR-021: Optional call-video copy through bt_av_media
+
+**Proposed 2026-11-30** by an owner who wants Home Assistant snapshots and clips
+of doorbell calls without installing a media stack on the intercom.
+
+**Context:** During a call the intercom sets up its own video with
+`*7*300#127#0#0#1#5007#0*##`. A manual `*7*300#<ip>#<port>#1*##` sent to
+`bt_av_media` on 127.0.0.1:30007 was acknowledged and produced an RTP/H.264 copy
+on a LAN host, with display video unaffected (observed on `02*03*0`). The same
+request through `<prefix>/rx` was acknowledged by openserver on port 30006 but not
+forwarded. This approach follows c300x-controller's `bt-av-media` handler.
+
+**Decision:** The MQTT payload (version 2) gains optional, build-time
+`video_host`, `video_port` and `video_quality` inputs. When configured, the bridge
+makes one non-retried request per call video (at most every 10 seconds) and
+reports `requested`/`failed` on `<prefix>/video`. The bridge never decodes,
+stores or proxies media. Without the inputs, the configuration bytes and runtime
+behavior match version 1. Port 30007 is not exposed as a generic MQTT command path.
+
+**Consequences:** The receiver owns recording, retention and privacy. RTP is
+unauthenticated LAN traffic. Bridge-driven requests, high quality and copy
+lifetime after the control connection closes require hardware confirmation
+before the acceptance record is updated.

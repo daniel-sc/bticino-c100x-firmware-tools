@@ -122,8 +122,7 @@ provided. See [limits and diagnostics](BUILDER-REFERENCE.md#mqtt-limits-and-diag
 for compatibility details.
 
 **Optional call video:** add `"video_host": "192.0.2.20"` and `"video_port": 5602`
-to the `mqtt` object (optionally `"video_quality": "high"`; the default is `"low"`).
-For every doorbell or camera-view call, the intercom then sends a copy of the call
+to the `mqtt` object. For every doorbell or camera-view call, the intercom then sends a copy of the call
 video as RTP/H.264 to that host and UDP port, for example a Home Assistant
 host running ffmpeg. The receiver records or snapshots it. See
 [call-video copy](BUILDER-REFERENCE.md#optional-call-video-copy).

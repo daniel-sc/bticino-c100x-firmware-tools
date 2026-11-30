@@ -69,13 +69,8 @@ class InputsTests(unittest.TestCase):
             path = Path(directory) / "config.ini"
             path.write_bytes(plain)
             self.assertIsNone(bridge.configuration(str(path))["video"])
-            for quality, flag in ((None, b"1"), ("low", b"1"), ("high", b"0")):
-                values = dict(base, video_host="192.0.2.10", video_port=5602)
-                if quality:
-                    values["video_quality"] = quality
-                path.write_bytes(configuration(values))
-                self.assertEqual(bridge.configuration(str(path))["video"],
-                                 b"*7*300#192#0#2#10#5602#" + flag + b"*##")
+            path.write_bytes(configuration(dict(base, video_host="192.0.2.10", video_port=5602)))
+            self.assertEqual(bridge.configuration(str(path))["video"], b"*7*300#192#0#2#10#5602#1*##")
 
     def test_invalid_video_inputs_are_rejected(self):
         valid = dict(transport="plain", host="192.0.2.1", username="fixture", password="fixture",
@@ -84,7 +79,7 @@ class InputsTests(unittest.TestCase):
                         dict(video_host="255.255.255.255"), dict(video_host="0.0.0.0"),
                         dict(video_host="ha.local"), dict(video_host=1), dict(video_port=80),
                         dict(video_port=65536), dict(video_port="5602"), dict(video_port=True),
-                        dict(video_quality="ultra")):
+                        dict(video_quality="high")):
             with self.subTest(changes=changes), self.assertRaises(FirmwareError):
                 configuration(dict(valid, **changes))
         for missing in ("video_host", "video_port"):

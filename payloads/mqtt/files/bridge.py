@@ -86,11 +86,11 @@ def configuration(path):
     result["port"] = int(result["port"])
     result["video"] = None
     if "video_host" in result:
-        # *7*300#<a#b#c#d>#<port>#<1 low | 0 high>*## asks bt_av_media for one
-        # additional RTP/H.264 destination for the current call video.
-        result["video"] = ("*7*300#%s#%d#%d*##" % (
-            result.pop("video_host").replace(".", "#"), int(result.pop("video_port")),
-            int(result.pop("video_quality")))).encode("ascii")
+        # *7*300#<a#b#c#d>#<port>#1*## asks bt_av_media for one additional
+        # RTP/H.264 destination for the current call video. The C100X only
+        # streams the 640x480 profile (#1); #0 is acknowledged but sends nothing.
+        result["video"] = ("*7*300#%s#%d#1*##" % (
+            result.pop("video_host").replace(".", "#"), int(result.pop("video_port")))).encode("ascii")
         if not valid_frame(result["video"]):
             raise BridgeError("invalid video configuration")
     return result

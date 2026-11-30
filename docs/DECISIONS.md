@@ -829,13 +829,14 @@ request through `<prefix>/rx` was acknowledged by openserver on port 30006 but n
 forwarded. This approach follows c300x-controller's `bt-av-media` handler.
 
 **Decision:** The MQTT payload (version 2) gains optional, build-time
-`video_host`, `video_port` and `video_quality` inputs. When configured, the bridge
+`video_host` and `video_port` inputs. When configured, the bridge
 makes one non-retried request per call video (at most every 10 seconds) and
 reports `requested`/`failed` on `<prefix>/video`. The bridge never decodes,
 stores or proxies media. Without the inputs, the configuration bytes and runtime
 behavior match version 1. Port 30007 is not exposed as a generic MQTT command path.
 
 **Consequences:** The receiver owns recording, retention and privacy. RTP is
-unauthenticated LAN traffic. Bridge-driven requests, high quality and copy
-lifetime after the control connection closes require hardware confirmation
-before the acceptance record is updated.
+unauthenticated LAN traffic. Only the 640×480 profile (`#1`) streams on the
+C100X; `#0` was acknowledged without packets, so no quality option is offered.
+On one device, bridge-driven requests produced owner-confirmed Home Assistant
+recordings. Longer-term behaviour is not yet in the acceptance record.

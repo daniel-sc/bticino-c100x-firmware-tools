@@ -51,15 +51,12 @@ def prerequisites(image):
             raise FirmwareError("MQTT runtime prerequisite is not executable")
 
 
-VIDEO_QUALITY = {"low": 1, "high": 0}
-
-
 def video_configuration(inputs):
     """Optional ring-video copy target; absent keys keep the v1 configuration bytes."""
-    keys = {"video_host", "video_port", "video_quality"} & set(inputs)
+    keys = {"video_host", "video_port"} & set(inputs)
     if not keys:
         return ""
-    if not {"video_host", "video_port"} <= keys:
+    if keys != {"video_host", "video_port"}:
         raise FirmwareError("MQTT video requires video_host and video_port")
     try:
         host = ipaddress.IPv4Address(inputs["video_host"])
@@ -71,15 +68,12 @@ def video_configuration(inputs):
     port = inputs["video_port"]
     if type(port) is not int or not 1024 <= port <= 65535:
         raise FirmwareError("MQTT video_port must be an integer from 1024 to 65535")
-    quality = inputs.get("video_quality", "low")
-    if quality not in VIDEO_QUALITY:
-        raise FirmwareError("MQTT video_quality must be low or high")
-    return "video_host=%s\nvideo_port=%d\nvideo_quality=%d\n" % (host, port, VIDEO_QUALITY[quality])
+    return "video_host=%s\nvideo_port=%d\n" % (host, port)
 
 
 def configuration(inputs):
     if set(inputs) - {"transport", "host", "port", "username", "password", "prefix",
-                      "video_host", "video_port", "video_quality"}:
+                      "video_host", "video_port"}:
         raise FirmwareError("Unknown MQTT input")
     if inputs.get("transport") != "plain":
         raise FirmwareError("MQTT v1 requires explicit transport: plain")

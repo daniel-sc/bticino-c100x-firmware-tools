@@ -113,7 +113,7 @@ With the example prefix, the broker must allow these topics:
 | `Bticino/rx` | Intercom subscribes to raw numeric commands ending in `##`; one per message, at most 4096 bytes |
 | `Bticino/start_date` | Intercom publishes retained worker-start time from its local clock |
 | `Bticino/LastWillT` | Intercom publishes retained `online` / `offline`; QoS 1 |
-| `Bticino/video` | Only with a video target: `requested` / `failed` for each call-video copy; non-retained |
+| `Bticino/video` | Intercom publishes copy-request status only (`requested` / `failed`); non-retained |
 
 Publish commands **non-retained**. Detected connection failures discard queued
 work; uncertain commands are not retried. Undetected stalls can delay in-flight
@@ -122,10 +122,17 @@ provided. See [limits and diagnostics](BUILDER-REFERENCE.md#mqtt-limits-and-diag
 for compatibility details.
 
 **Optional call video:** add `"video_host": "192.0.2.20"` and `"video_port": 5602`
-to the `mqtt` object. For every doorbell or camera-view call, the intercom then sends a copy of the call
-video as RTP/H.264 to that host and UDP port, for example a Home Assistant
-host running ffmpeg. The receiver records or snapshots it. See
-[call-video copy](BUILDER-REFERENCE.md#optional-call-video-copy).
+to the `mqtt` object, using your receiver's IP address and UDP port.
+**The video does not travel over MQTT.** When the bridge sees the intercom's
+video-start event during a doorbell or camera-view call, it asks the intercom's
+built-in media service to send a copy. That service pushes H.264 video over RTP
+directly to your receiver. Start the receiver (for example, FFmpeg on your Home
+Assistant host) before the call; no MQTT command is needed to start the stream.
+
+On `Bticino/video`, `requested` means the media service acknowledged the request,
+not that the receiver saved a clip. If the bridge is disconnected from MQTT when
+the video-start event occurs, it won't trigger the copy. See
+[call-video copy](BUILDER-REFERENCE.md#optional-call-video-copy) for protocol details.
 
 ## OTA prevention
 

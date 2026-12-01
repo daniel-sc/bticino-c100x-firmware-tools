@@ -1,12 +1,9 @@
-**v0.3.1 brings the full build-and-flash workflow to Ubuntu Desktop.** Build a custom firmware image, connect a stock C100X over USB, and install it directly from Linux. No Mac or pre-existing SSH access is required.
+**New**
+- **Call video:** The optional MQTT bridge can request a copy of doorbell video for a LAN receiver such as FFmpeg. MQTT carries status, not video. [#16](https://github.com/daniel-sc/bticino-c100x-firmware-tools/pull/16)
+- **Multiple SSH keys:** Authorize up to 16 keys in normal and recovery firmware. No need to share a private key between computers. [#13](https://github.com/daniel-sc/bticino-c100x-firmware-tools/pull/13) · [Issue #3](https://github.com/daniel-sc/bticino-c100x-firmware-tools/issues/3)
 
-- **Native USB flashing:** the CLI manages the USB network connection and reconnects through the intercom’s recovery and normal reboots. This experimental backend targets native Ubuntu 24.04 and 26.04 Desktop with NetworkManager: a complete flash and owner-reported household checks passed on 26.04.1; 24.04 passed package and offline tests but has no recorded hardware flash.
-- **First Linux download:** extract `c100x-v0.3.1-linux-x86_64.tar.gz` for firmware building, inspection and wireless SSH updates on x86-64 Linux with glibc 2.39+. Python and builder tools are included.
-- **Earlier source firmware:** SSH updates can start from a matching source profile,
-  including the recorded 1.5.7 profile. Sources that regenerate their SSH host key
-  require an explicit opt-in.
-- **Manual continuation:** verify installed recovery before resuming, or install
-  main from an already running recovery system over SSH. Errors retain whether
-  clearing the main kernel was attempted. The generalized 1.5.7 and SSH continuation paths have offline coverage only.
+**Fixed**
+- macOS now finds intercoms behind USB hubs and starts SSH for users with many group memberships. [#15](https://github.com/daniel-sc/bticino-c100x-firmware-tools/pull/15) · [#14](https://github.com/daniel-sc/bticino-c100x-firmware-tools/pull/14)
+- SSH reports host-key mismatches more clearly and cleans up its local password socket and workspace when a tunnel gets stuck. [#11](https://github.com/daniel-sc/bticino-c100x-firmware-tools/pull/11) · [#12](https://github.com/daniel-sc/bticino-c100x-firmware-tools/pull/12)
 
-See the [Linux USB guide](https://github.com/daniel-sc/bticino-c100x-firmware-tools/blob/v0.3.1/docs/LINUX.md#experimental-native-usb), [installation instructions](https://github.com/daniel-sc/bticino-c100x-firmware-tools/blob/v0.3.1/README.md#installation) and [hardware validation record](https://github.com/daniel-sc/bticino-c100x-firmware-tools/blob/v0.3.1/docs/ACCEPTANCE.md). Firmware is not distributed.
+**Thanks** to @degiorgig for five PRs and for confirming Home Assistant recordings on a real C100X, and to @alessiodicomo for bringing multi-key SSH to both firmware environments.

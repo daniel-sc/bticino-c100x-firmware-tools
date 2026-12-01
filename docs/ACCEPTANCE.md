@@ -26,10 +26,10 @@ completed. The destination package was admitted as `vendor_updates: blocked`;
 the user subsequently confirmed household tests and a fully working installation.
 See the [dated evidence](VALIDATION-HISTORY.md#2026-11-07-complete-wireless-ssh-flash).
 
-**Latest stable release, 2026-11-20: v0.3.1.** The first Linux x86-64 download
-includes native Ubuntu Desktop USB flashing. The downloaded Linux and macOS
-bundles, a Linux SSH+MQTT firmware build, and a fresh stable Homebrew installation
-passed their checks. See the [publication record](VALIDATION-HISTORY.md#2026-11-20-v031-publication-and-validation).
+**Latest stable release, 2026-12-01: v0.4.0.** The published Linux and macOS
+bundles passed checksum and relocated smoke checks; the downloaded Mac DMG and
+a fresh stable Homebrew installation passed verification. See the
+[publication record](VALIDATION-HISTORY.md#2026-12-01-v040-publication-and-validation).
 The complete Ubuntu 26.04.1 hardware flash and household checks predate publication;
 Ubuntu 24.04 hardware coverage remains open.
 
@@ -52,7 +52,7 @@ have no recorded hardware flash acceptance here.
 
 | Area | Observed result |
 | --- | --- |
-| Distribution | Stable v0.3.1: both downloads verified; Mac notarization, all 84 native signatures, relocated smoke on both platforms, a Linux SSH+MQTT firmware build and fresh stable Homebrew installation passed. |
+| Distribution | Stable v0.4.0: both downloads verified; Mac notarization, all 84 native signatures, relocated smoke on both platforms and fresh stable Homebrew installation passed. |
 | Builder | Pinned-stock no-op, SSH and MQTT+SSH builds passed filesystem, payload and final archive checks. |
 | Dual-image policy/access (offline) | Prevention-only, stock-preserving override, SSH-key/prevention, SSH-password/vendor-allowed and SSH+MQTT/both-auth/prevention builds passed. Both filesystem checks and applicable destination authentication admission passed; MQTT remains main-only. |
 | USB flashing | Completed all four transfers and three verified reboots, including RNDIS → ECM → RNDIS handover, without SSH verification. |

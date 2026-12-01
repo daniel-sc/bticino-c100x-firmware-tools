@@ -1,4 +1,4 @@
-# Validation history through 2026-11-20
+# Validation history through 2026-12-01
 
 Historical evidence and test plans. For current passed/open items, use
 [ACCEPTANCE.md](ACCEPTANCE.md). Pending statements, commands and checklists below
@@ -17,6 +17,19 @@ installation; stock-device acceptance and broader resilience checks remain separ
 The entries below are dated evidence and maintainer test plans, not current setup
 instructions. Older commands describe earlier workflows; use [FLASHING.md](FLASHING.md)
 for the current one.
+
+## 2026-12-01: v0.4.0 publication and validation
+
+- Published [v0.4.0](https://github.com/daniel-sc/bticino-c100x-firmware-tools/releases/tag/v0.4.0)
+  from `9cf2c5b` after [main CI](https://github.com/daniel-sc/bticino-c100x-firmware-tools/actions/runs/46736060467)
+  and the [tagged release build](https://github.com/daniel-sc/bticino-c100x-firmware-tools/actions/runs/46738674129) passed.
+- All six published checksums matched; both manifests identified the tagged commit.
+  The downloaded Linux x86-64 bundle passed relocated smoke checks. The
+  [downloaded Apple Silicon DMG](https://github.com/daniel-sc/bticino-c100x-firmware-tools/actions/runs/46746651873)
+  passed Gatekeeper, stapled-ticket, native-signature, packaged documentation and relocated smoke checks.
+- Updated the [stable cask](https://github.com/daniel-sc/homebrew-tap/commit/e62658a)
+  with the published DMG checksum. A [fresh Homebrew install](https://github.com/daniel-sc/bticino-c100x-firmware-tools/actions/runs/46747167066)
+  returned the tagged CLI version and passed `builder-doctor`. No device flash was performed for this release validation.
 
 ## 2026-11-20: v0.3.1 publication and validation
 

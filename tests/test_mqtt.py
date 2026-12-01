@@ -6,15 +6,16 @@ import os
 from pathlib import Path
 import runpy
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from classe100x.firmware import FirmwareError
-from test_mqtt_runtime import bridge, PRESS, RELEASE
+from test_mqtt_runtime import bridge, exact, Server, ACK, PRESS, RELEASE
 
 ROOT = Path(__file__).resolve().parent.parent
 configuration = runpy.run_path(str(ROOT / "payloads/mqtt/common.py"))["configuration"]
@@ -60,6 +61,33 @@ class InputsTests(unittest.TestCase):
                 configuration(dict(valid, **{name: value}))
             self.assertNotIn("secret", str(error.exception))
 
+    def test_video_target_is_optional_and_roundtrips_to_stream_request(self):
+        base = dict(transport="plain", host="192.0.2.1", username="fixture", password="fixture")
+        plain = configuration(base)
+        self.assertNotIn(b"video", plain)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.ini"
+            path.write_bytes(plain)
+            self.assertIsNone(bridge.configuration(str(path))["video"])
+            path.write_bytes(configuration(dict(base, video_host="192.0.2.10", video_port=5602)))
+            self.assertEqual(bridge.configuration(str(path))["video"], b"*7*300#192#0#2#10#5602#1*##")
+
+    def test_invalid_video_inputs_are_rejected(self):
+        valid = dict(transport="plain", host="192.0.2.1", username="fixture", password="fixture",
+                     video_host="192.0.2.10", video_port=5602)
+        for changes in (dict(video_host="127.0.0.1"), dict(video_host="224.0.0.1"),
+                        dict(video_host="255.255.255.255"), dict(video_host="0.0.0.0"),
+                        dict(video_host="ha.local"), dict(video_host=1), dict(video_port=80),
+                        dict(video_port=65536), dict(video_port="5602"), dict(video_port=True),
+                        dict(video_quality="high")):
+            with self.subTest(changes=changes), self.assertRaises(FirmwareError):
+                configuration(dict(valid, **changes))
+        for missing in ("video_host", "video_port"):
+            values = dict(valid)
+            del values[missing]
+            with self.subTest(missing=missing), self.assertRaisesRegex(FirmwareError, "requires video_host and video_port"):
+                configuration(values)
+
 
 class LifecycleTests(unittest.TestCase):
     def tearDown(self):
@@ -104,6 +132,72 @@ class LifecycleTests(unittest.TestCase):
                 bridge.generation(mqtt, Mock(), b"started")
         command.assert_not_called()
         monitor.close.assert_called_once()
+
+    def test_repeated_video_start_within_cooldown_requests_one_copy(self):
+        # Real loopback sockets for the monitor and bt_av_media control port.
+        video = b"*7*300#192#0#2#10#5602#1*##"
+        received = []
+
+        def monitor(server):
+            stream = server.accept()
+            stream.sendall(ACK)
+            self.assertEqual(exact(stream, 7), b"*99*1##")
+            stream.sendall(ACK + bridge.VIDEO_STARTED)
+            stream.sendall(bridge.VIDEO_STARTED)  # repeated within the interval: ignored
+            time.sleep(0.5)
+            stream.shutdown(socket.SHUT_RDWR)
+
+        def av_media(server):
+            stream = server.accept()
+            received.append(exact(stream, len(video)))
+            stream.sendall(ACK)
+            self.assertEqual(stream.recv(1), b"")
+
+        monitor_server, av_server = Server(monitor), Server(av_media)
+        self.addCleanup(monitor_server.close)
+        self.addCleanup(av_server.close)
+        mqtt = Mock(subscribed=True, commands=deque())
+        with patch.object(bridge, "MONITOR", monitor_server.address), \
+                patch.object(bridge, "AV_MEDIA", av_server.address):
+            with self.assertRaisesRegex(bridge.BridgeError, "monitor disconnected"):
+                bridge.generation(mqtt, Mock(), b"started", video)
+        self.assertEqual(received, [video])
+        self.assertIn(call("video", b"requested"), mqtt.publish.call_args_list)
+        self.assertEqual(monitor_server.errors + av_server.errors, [])
+
+    def test_failed_video_request_is_reported_without_ending_generation(self):
+        monitor = Mock()
+        monitor.recv.return_value = bridge.VIDEO_STARTED
+        video = b"*7*300#192#0#2#10#5602#1*##"
+        rejected = Mock()
+        rejected.step.side_effect = bridge.BridgeError("local command not acknowledged")
+        for exchange in (OSError("refused"), rejected):
+            mqtt = self.generation([(10, PRESS)])
+            door = Mock()
+            door.step.return_value = True
+            with self.subTest(exchange=exchange), patch.object(bridge, "clock", return_value=10), \
+                    patch.object(bridge, "open_monitor", return_value=monitor), \
+                    patch.object(bridge.select, "select", return_value=([monitor], [], [])), \
+                    patch.object(bridge, "Command", side_effect=[exchange, door]) as command:
+                with self.assertRaisesRegex(bridge.BridgeError, "connection lost"):
+                    bridge.generation(mqtt, Mock(), b"started", video)
+                self.assertEqual(command.call_args_list, [call(video, bridge.AV_MEDIA), call(PRESS)])
+                mqtt.publish.assert_any_call("video", b"failed")
+                door.step.assert_called_once_with()
+                door.close.assert_called_once_with()
+        rejected.close.assert_called_once_with()
+
+    def test_without_video_target_call_video_is_only_forwarded(self):
+        monitor = Mock()
+        monitor.recv.return_value = bridge.VIDEO_STARTED
+        mqtt = self.generation([])
+        with patch.object(bridge, "open_monitor", return_value=monitor), \
+                patch.object(bridge.select, "select", return_value=([monitor], [], [])), \
+                patch.object(bridge, "Command") as command:
+            with self.assertRaisesRegex(bridge.BridgeError, "connection lost"):
+                bridge.generation(mqtt, Mock(), b"started")
+        command.assert_not_called()
+        mqtt.publish.assert_any_call("tx", bridge.VIDEO_STARTED)
 
     def test_command_partial_write_timeout_never_resends_prefix(self):
         stream = Mock()

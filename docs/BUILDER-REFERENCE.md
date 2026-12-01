@@ -81,6 +81,32 @@ and private logs. The user confirmed MQTT/household operation after the recorded
 SSH+MQTT build was flashed and rebooted. Broader disconnect/reconnect testing remains
 pending; offline build verification alone establishes installed bytes only.
 
+### Optional call-video copy
+
+With `video_host`/`video_port`, each time the
+monitor reports the intercom's own call-video setup `*7*300#127#0#0#1#5007#0*##`,
+the bridge asks `bt_av_media` on local port 30007 for one additional destination:
+`*7*300#<a#b#c#d>#<port>#1*##`. The intercom then sends a copy of
+the call video as plain RTP/H.264 (payload type 96, 90 kHz clock) to that host and
+UDP port for the rest of the call. Nothing is decoded or stored on the intercom.
+The same request sent through `<prefix>/rx` reaches openserver (port 30006), which
+acknowledges it without forwarding, so it is a bridge setting, not an MQTT command.
+
+Requests are made at most once per 10 seconds and are never retried. The outcome
+is published non-retained on `<prefix>/video` as `requested` (acknowledged
+`*#*1##`) or `failed`. A failed request does not affect events or door commands.
+The receiver must listen before the call; RTP is unauthenticated and unencrypted,
+so choose a trusted LAN host and keep the port closed to other networks.
+
+Observed on one `02*03*0` device (2026-11-30) with a manual request to port 30007:
+Constrained Baseline 640×480 at about 12 fps, SPS/PPS repeated about every second,
+and display video unaffected. Bridge-driven requests with the control connection
+closed right after the acknowledgement then produced Home Assistant recordings.
+The `#0` (high-resolution) variant used by
+[c300x-controller](https://github.com/slyoldfox/c300x-controller) on other models
+was acknowledged but sent no packets on the C100X, matching that project's
+C100X exception, so the bridge always requests `#1`.
+
 ## Downloads and package policy
 
 With no payloads **and `--allow-vendor-updates`**, both decompressed filesystems

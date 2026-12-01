@@ -29,6 +29,12 @@ CONFIG = "/etc/c100x-mqtt/config.ini"
 STATE = "/var/volatile/tmp/c100x-mqtt"
 MONITOR = ("127.0.0.1", 20000)
 COMMAND = ("127.0.0.1", 30006)
+# bt_av_media's local control port. openserver (30006) acknowledges stream
+# requests without forwarding them, so video copies are requested here.
+AV_MEDIA = ("127.0.0.1", 30007)
+# The intercom's own call-video setup; a copy is requested once it is active.
+VIDEO_STARTED = b"*7*300#127#0#0#1#5007#0*##"
+VIDEO_INTERVAL = 10
 LIMIT = 4096
 STOP = False
 PARENT = None
@@ -78,6 +84,15 @@ def configuration(path):
     result["prefix"] = result["prefix"].encode("ascii")
     result["host"] = result["host"].encode("ascii")
     result["port"] = int(result["port"])
+    result["video"] = None
+    if "video_host" in result:
+        # *7*300#<a#b#c#d>#<port>#1*## asks bt_av_media for one additional
+        # RTP/H.264 destination for the current call video. The C100X only
+        # streams the 640x480 profile (#1); #0 is acknowledged but sends nothing.
+        result["video"] = ("*7*300#%s#%d#1*##" % (
+            result.pop("video_host").replace(".", "#"), int(result.pop("video_port")))).encode("ascii")
+        if not valid_frame(result["video"]):
+            raise BridgeError("invalid video configuration")
     return result
 
 
@@ -297,7 +312,7 @@ def open_monitor():
 
 class Command:
     """One bounded nonblocking exchange; closing never retries a partial write."""
-    def __init__(self, payload):
+    def __init__(self, payload, address=None):
         self.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.socket.setblocking(False)
         self.remaining = payload
@@ -305,7 +320,7 @@ class Command:
         self.deadline = clock() + 2
         self.connecting = True
         try:
-            code = self.socket.connect_ex(COMMAND)
+            code = self.socket.connect_ex(address or COMMAND)
             if code not in (0, errno.EINPROGRESS, errno.EWOULDBLOCK):
                 raise BridgeError("local command connect failed")
         except BaseException:
@@ -340,8 +355,17 @@ class Command:
         self.socket.close()
 
 
-def generation(mqtt, log, started):
-    monitor = command = None
+def video_failed(stream, mqtt, log):
+    if stream is not None:
+        stream.close()
+    # A missed copy only loses media; it must not delay door commands or events.
+    log("video request failed")
+    mqtt.publish("video", b"failed")
+
+
+def generation(mqtt, log, started, video=None):
+    monitor = command = stream = None
+    last_video = None
     parser = Frames()
     connected_at = clock()
     try:
@@ -367,6 +391,26 @@ def generation(mqtt, log, started):
                 for frame in parser.feed(data):
                     log("TX", frame)
                     mqtt.publish("tx", frame)
+                    if (video and frame == VIDEO_STARTED and stream is None
+                            and (last_video is None or clock() - last_video >= VIDEO_INTERVAL)):
+                        # Start the cooldown on the attempt, even if it fails.
+                        last_video = clock()
+                        try:
+                            stream = Command(video, AV_MEDIA)
+                        except (BridgeError, EnvironmentError):
+                            video_failed(None, mqtt, log)
+            if stream is not None:
+                try:
+                    requested = stream.step()
+                except (BridgeError, EnvironmentError):
+                    video_failed(stream, mqtt, log)
+                    stream = None
+                else:
+                    if requested:
+                        stream.close()
+                        stream = None
+                        log("video stream requested")
+                        mqtt.publish("video", b"requested")
             if command is None and mqtt.commands:
                 received, payload = mqtt.commands.popleft()
                 if clock() - received > 2:
@@ -383,6 +427,8 @@ def generation(mqtt, log, started):
         mqtt.commands.clear()
         if command is not None:
             command.close()
+        if stream is not None:
+            stream.close()
         if monitor is not None:
             monitor.close()
 
@@ -409,7 +455,7 @@ def worker(config, log):
             attempt = clock()
             try:
                 mqtt = MQTT(library, config, log)
-                generation(mqtt, log, started)
+                generation(mqtt, log, started, config.get("video"))
             except Exception as error:
                 log(str(error) if isinstance(error, BridgeError) else "bridge I/O failed")
             finally:

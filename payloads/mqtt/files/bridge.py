@@ -393,7 +393,7 @@ def generation(mqtt, log, started, video=None):
                     mqtt.publish("tx", frame)
                     if (video and frame == VIDEO_STARTED and stream is None
                             and (last_video is None or clock() - last_video >= VIDEO_INTERVAL)):
-                        # One request per call video; never retried.
+                        # Start the cooldown on the attempt, even if it fails.
                         last_video = clock()
                         try:
                             stream = Command(video, AV_MEDIA)

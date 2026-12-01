@@ -13,6 +13,11 @@ valid. Exact versions, configurations and attribution are preserved in
 [VALIDATION-HISTORY.md](VALIDATION-HISTORY.md). Signed release artifacts still
 receive their own packaging and installation checks.
 
+**MQTT call-video copy, 2026-11-30:** On one C100X `02*03*0`, the
+[contributor reported](https://github.com/daniel-sc/bticino-c100x-firmware-tools/pull/16)
+that a manual copy left display video unaffected and that bridge-triggered
+calls produced recordings confirmed in Home Assistant.
+
 **SSH/OTA hardware result, 2026-11-07:** the user supplied successful read-only
 preflight and a complete **10m36s** wireless flash transcript on `02*06*0`.
 Recovery readback/hash/filesystem checks passed before main-kernel invalidation;

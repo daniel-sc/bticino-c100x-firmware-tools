@@ -818,8 +818,8 @@ packaging, worker ACKs and functional acceptance are separate evidence.
 
 ## ADR-021: Optional call-video copy through bt_av_media
 
-**Proposed 2026-11-30** by an owner who wants Home Assistant snapshots and clips
-of doorbell calls without installing a media stack on the intercom.
+**Accepted 2026-12-01** for owner-selected call snapshots and clips without
+installing a media stack on the intercom.
 
 **Context:** During a call the intercom sets up its own video with
 `*7*300#127#0#0#1#5007#0*##`. A manual `*7*300#<ip>#<port>#1*##` sent to
@@ -830,7 +830,7 @@ forwarded. This approach follows c300x-controller's `bt-av-media` handler.
 
 **Decision:** The MQTT payload (version 2) gains optional, build-time
 `video_host` and `video_port` inputs. When configured, the bridge
-makes one non-retried request per call video (at most every 10 seconds) and
+requests a copy on a video-start event, with a ten-second cooldown and no retry, and
 reports `requested`/`failed` on `<prefix>/video`. The bridge never decodes,
 stores or proxies media. Without the inputs, the configuration bytes and runtime
 behavior match version 1. Port 30007 is not exposed as a generic MQTT command path.

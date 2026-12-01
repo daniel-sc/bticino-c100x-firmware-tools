@@ -133,7 +133,7 @@ class LifecycleTests(unittest.TestCase):
         command.assert_not_called()
         monitor.close.assert_called_once()
 
-    def test_call_video_requests_one_copy_per_call_from_av_media(self):
+    def test_repeated_video_start_within_cooldown_requests_one_copy(self):
         # Real loopback sockets for the monitor and bt_av_media control port.
         video = b"*7*300#192#0#2#10#5602#1*##"
         received = []
@@ -168,15 +168,24 @@ class LifecycleTests(unittest.TestCase):
     def test_failed_video_request_is_reported_without_ending_generation(self):
         monitor = Mock()
         monitor.recv.return_value = bridge.VIDEO_STARTED
-        for failure in (OSError("refused"), bridge.BridgeError("local command not acknowledged")):
-            mqtt = self.generation([])
-            with self.subTest(failure=failure), patch.object(bridge, "open_monitor", return_value=monitor), \
+        video = b"*7*300#192#0#2#10#5602#1*##"
+        rejected = Mock()
+        rejected.step.side_effect = bridge.BridgeError("local command not acknowledged")
+        for exchange in (OSError("refused"), rejected):
+            mqtt = self.generation([(10, PRESS)])
+            door = Mock()
+            door.step.return_value = True
+            with self.subTest(exchange=exchange), patch.object(bridge, "clock", return_value=10), \
+                    patch.object(bridge, "open_monitor", return_value=monitor), \
                     patch.object(bridge.select, "select", return_value=([monitor], [], [])), \
-                    patch.object(bridge, "Command", side_effect=failure) as command:
+                    patch.object(bridge, "Command", side_effect=[exchange, door]) as command:
                 with self.assertRaisesRegex(bridge.BridgeError, "connection lost"):
-                    bridge.generation(mqtt, Mock(), b"started", b"*7*300#192#0#2#10#5602#1*##")
-                command.assert_called_once_with(b"*7*300#192#0#2#10#5602#1*##", bridge.AV_MEDIA)
+                    bridge.generation(mqtt, Mock(), b"started", video)
+                self.assertEqual(command.call_args_list, [call(video, bridge.AV_MEDIA), call(PRESS)])
                 mqtt.publish.assert_any_call("video", b"failed")
+                door.step.assert_called_once_with()
+                door.close.assert_called_once_with()
+        rejected.close.assert_called_once_with()
 
     def test_without_video_target_call_video_is_only_forwarded(self):
         monitor = Mock()

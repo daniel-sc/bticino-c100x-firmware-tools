@@ -90,12 +90,15 @@ def configuration(path):
         # RTP/H.264 destination for the current call video. The C100X only
         # streams the 640x480 profile (#1); #0 is acknowledged but sends nothing.
         try:
-            result["video"] = ("*7*300#%s#%d#1*##" % (
-                result.pop("video_host").replace(".", "#"), int(result.pop("video_port")))).encode("ascii")
+            octets = result.pop("video_host").split(".")
+            port = int(result.pop("video_port"))
         except (KeyError, ValueError):
             raise BridgeError("invalid video configuration")
-        if not valid_frame(result["video"]):
+        if (len(octets) != 4 or not 1024 <= port <= 65535
+                or not all(re.match(r"(?:0|[1-9][0-9]{0,2})\Z", octet) and int(octet) <= 255
+                           for octet in octets)):
             raise BridgeError("invalid video configuration")
+        result["video"] = ("*7*300#%s#%d#1*##" % ("#".join(octets), port)).encode("ascii")
     return result
 
 

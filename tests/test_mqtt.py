@@ -88,6 +88,24 @@ class InputsTests(unittest.TestCase):
             with self.subTest(missing=missing), self.assertRaisesRegex(FirmwareError, "requires video_host and video_port"):
                 configuration(values)
 
+    def test_transport_error_names_no_payload_version(self):
+        with self.assertRaisesRegex(FirmwareError, "^MQTT requires explicit transport: plain$"):
+            configuration(dict(transport="tls"))
+
+    def test_invalid_stored_video_configuration_is_a_bridge_error(self):
+        base = configuration(dict(transport="plain", host="192.0.2.1",
+                                  username="user", password="secret"))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config"
+            for video in (b"video_host=192.0.2.10\n", b"video_port=5602\n",
+                          b"video_host=192.0.2.10\nvideo_port=abc\n",
+                          b"video_host=192.0.2.10\nvideo_port=\n",
+                          b"video_host=ha.local\nvideo_port=5602\n"):
+                path.write_bytes(base + video)
+                with self.subTest(video=video), self.assertRaisesRegex(
+                        bridge.BridgeError, "^invalid video configuration$"):
+                    bridge.configuration(str(path))
+
 
 class LifecycleTests(unittest.TestCase):
     def tearDown(self):

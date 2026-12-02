@@ -158,6 +158,7 @@ messages, with known passwords removed. A failed build can create the requested
 Thanks to the authors and contributors of the community projects below for the
 research and tools on which this project is partly based.
 
+- [BTicino intercom community projects](https://github.com/bticinoresearch/projects) compares firmware tools and home automation integrations by intercom model and firmware version.
 - [bticinoClasse300x](https://github.com/fquinto/bticinoClasse300x) provides community firmware tools and research, currently focused on Classe 300X, with legacy C100X material.
 - [c300x-controller](https://github.com/slyoldfox/c300x-controller) adds intercom APIs, MQTT events, WebRTC and HomeKit support to rooted devices.
 - [BTicino Telegram community](https://t.me/bTicinoClasse300x) discusses Classe 300X and other intercom integrations, including Home Assistant.

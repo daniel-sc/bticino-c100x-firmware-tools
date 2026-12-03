@@ -88,6 +88,45 @@ class InputsTests(unittest.TestCase):
             with self.subTest(missing=missing), self.assertRaisesRegex(FirmwareError, "requires video_host and video_port"):
                 configuration(values)
 
+    def test_transport_error_names_no_payload_version(self):
+        with self.assertRaisesRegex(FirmwareError, "^MQTT requires explicit transport: plain$"):
+            configuration(dict(transport="tls"))
+
+    def test_stored_video_boundaries_are_accepted(self):
+        base = configuration(dict(transport="plain", host="192.0.2.1",
+                                  username="user", password="secret"))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config"
+            for host, port, frame in ((b"10.0.0.255", b"1024", b"*7*300#10#0#0#255#1024#1*##"),
+                                      (b"192.0.2.10", b"65535", b"*7*300#192#0#2#10#65535#1*##")):
+                path.write_bytes(base + b"video_host=" + host + b"\nvideo_port=" + port + b"\n")
+                with self.subTest(host=host, port=port):
+                    self.assertEqual(bridge.configuration(str(path))["video"], frame)
+
+    def test_invalid_stored_video_configuration_is_a_bridge_error(self):
+        base = configuration(dict(transport="plain", host="192.0.2.1",
+                                  username="user", password="secret"))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config"
+            for video in (b"video_host=192.0.2.10\n", b"video_port=5602\n",
+                          b"video_host=192.0.2.10\nvideo_port=abc\n",
+                          b"video_host=192.0.2.10\nvideo_port=\n",
+                          b"video_host=ha.local\nvideo_port=5602\n",
+                          b"video_host=\nvideo_port=5602\n",
+                          b"video_host=....\nvideo_port=5602\n",
+                          b"video_host=1.2.3\nvideo_port=5602\n",
+                          b"video_host=1.2.3.4.5\nvideo_port=5602\n",
+                          b"video_host=192#0#2#10\nvideo_port=5602\n",
+                          b"video_host=256.0.2.10\nvideo_port=5602\n",
+                          b"video_host=192.0.2.010\nvideo_port=5602\n",
+                          b"video_host=192.0.2.10\nvideo_port=-1\n",
+                          b"video_host=192.0.2.10\nvideo_port=1023\n",
+                          b"video_host=192.0.2.10\nvideo_port=65536\n"):
+                path.write_bytes(base + video)
+                with self.subTest(video=video), self.assertRaisesRegex(
+                        bridge.BridgeError, "^invalid video configuration$"):
+                    bridge.configuration(str(path))
+
 
 class LifecycleTests(unittest.TestCase):
     def tearDown(self):

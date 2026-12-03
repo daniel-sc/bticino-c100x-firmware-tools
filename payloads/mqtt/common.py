@@ -76,7 +76,7 @@ def configuration(inputs):
                       "video_host", "video_port"}:
         raise FirmwareError("Unknown MQTT input")
     if inputs.get("transport") != "plain":
-        raise FirmwareError("MQTT v1 requires explicit transport: plain")
+        raise FirmwareError("MQTT requires explicit transport: plain")
     try:
         host = str(ipaddress.IPv4Address(inputs["host"]))
         if not isinstance(inputs["host"], str) or host != inputs["host"]:
